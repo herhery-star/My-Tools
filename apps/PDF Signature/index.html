@@ -577,6 +577,15 @@ label.fileBtn{
   inset:0 !important;
 }
 
+
+.collectionList{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-top:14px}
+.collectionItem{border:1px solid var(--line);border-radius:14px;padding:9px;background:#fff;min-width:0}
+.collectionItem img{width:100%;height:92px;object-fit:contain;background:#f4f6f9;border-radius:9px;display:block}
+.collectionItem b{display:block;font-size:12px;margin:7px 0 2px;overflow-wrap:anywhere}
+.collectionItem small{display:block;color:var(--muted);font-size:10px}
+.collectionItem .row{gap:6px;margin-top:8px}
+.collectionItem button{padding:8px 5px;font-size:11px;border-radius:9px;min-width:0}
+
 </style>
 </head>
 <body>
@@ -607,12 +616,14 @@ label.fileBtn{
     <button class="action" id="assetGallery"><span>🖼️</span>Galeri<small>Gambar</small></button>
     <button class="action" id="drawSign"><span>✍️</span>Gambar langsung<small>Tanda tangan jari</small></button>
   </div>
+  <div class="row"><button id="openAssetCollection">🗂️ Koleksi tanda tangan / stempel</button></div>
   <input id="assetInput" type="file" accept="image/*" class="fileInput">
   <input id="assetCameraInput" type="file" accept="image/*" capture="environment" class="fileInput">
   <div id="assetBox" class="hidden">
     <img id="assetPreview" class="previewImg">
     <div class="rangeRow"><span>BG</span><input id="threshold" type="range" min="0" max="150" value="45"><span id="thVal">45</span></div>
-    <div class="row"><button id="addAsset" class="primary">Tambahkan ke halaman</button><button id="removeBg">Proses transparan</button></div>
+    <div class="row"><button id="addAsset" class="primary">Tambahkan ke halaman</button><button id="saveAssetToCollection">💾 Simpan ke koleksi</button></div>
+    <div class="row"><button id="removeBg">Proses transparan</button></div>
     <div class="status">Setelah ditambahkan, ukuran tanda tangan/stempel otomatis mengikuti rasio asli gambar. Tombol 🔒 Rasio: ON menjaga lebar dan tinggi tetap proporsional. Geser BG untuk mengatur toleransi background. Algoritma baru hanya menghapus area terang yang terhubung ke tepi, sehingga tinta/stempel lebih aman. Untuk tanda tangan tinta gelap di kertas putih, nilai sekitar 35–70 biasanya cocok.</div>
   </div>
 </section>
@@ -663,6 +674,29 @@ label.fileBtn{
   </div>
 </div>
 
+
+<!-- Saved signatures and stamps -->
+<div class="modal hidden" id="assetCollectionModal">
+  <div class="sheet">
+    <div class="sheetHead"><b>🗂️ Koleksi tanda tangan / stempel</b><button class="close" data-close="assetCollectionModal">×</button></div>
+    <p class="note">Koleksi tersimpan di browser/perangkat ini. Pilih item untuk memasukkannya ke halaman PDF.</p>
+    <div class="row" style="align-items:center">
+      <input id="collectionName" type="text" placeholder="Nama, mis. Tanda tangan Direktur" maxlength="60" style="flex:2;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px">
+      <select id="collectionType" style="flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff">
+        <option value="signature">Tanda tangan</option><option value="stamp">Stempel</option><option value="other">Lainnya</option>
+      </select>
+    </div>
+    <div id="collectionSaveHint" class="status">Tampilkan gambar pada panel tanda tangan/stempel, lalu tekan “Simpan ke koleksi”.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button id="backupCollectionZip" class="primary">⬇️ Backup ZIP</button>
+      <button id="restoreCollectionZip">⬆️ Pulihkan dari ZIP</button>
+      <input id="restoreCollectionFile" type="file" accept=".zip,application/zip" class="hidden">
+    </div>
+    <div class="status">Backup menyimpan seluruh tanda tangan dan stempel. Jika data browser hilang, unggah ZIP ini untuk memulihkannya.</div>
+    <div id="assetCollectionList" class="collectionList"></div>
+  </div>
+</div>
+
 <!-- Camera -->
 <div class="modal hidden" id="cameraModal">
   <div class="sheet">
@@ -686,7 +720,132 @@ let docs=[]; // {type:'image'|'pdf', source, width,height}
 let pdfSource=null, pdfDoc=null;
 let page=1, selected=null, assetData=null;
 let placements={}; // page -> array
+let collectionDBPromise=null;
 const $=id=>document.getElementById(id);
+
+function openCollectionDB(){
+  if(collectionDBPromise)return collectionDBPromise;
+  collectionDBPromise=new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('Browser tidak mendukung penyimpanan koleksi.'));return}
+    const req=indexedDB.open('SignPDFMobileAssets',1);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains('assets'))db.createObjectStore('assets',{keyPath:'id'});
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error('Gagal membuka penyimpanan koleksi.'));
+  });
+  return collectionDBPromise;
+}
+async function collectionRequest(mode,action,value){
+  const db=await openCollectionDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('assets',mode),store=tx.objectStore('assets');
+    let req;
+    if(action==='all')req=store.getAll();
+    else if(action==='put')req=store.put(value);
+    else if(action==='delete')req=store.delete(value);
+    else if(action==='clear')req=store.clear();
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||new Error('Operasi koleksi gagal.'));
+  });
+}
+async function renderAssetCollection(){
+  const host=$('assetCollectionList');host.innerHTML='<div class="status">Memuat koleksi…</div>';
+  try{
+    const items=await collectionRequest('readonly','all');
+    host.innerHTML='';
+    if(!items.length){host.innerHTML='<div class="status">Belum ada koleksi. Tampilkan tanda tangan atau stempel, lalu simpan ke koleksi.</div>';return}
+    items.sort((a,b)=>b.createdAt-a.createdAt);
+    for(const item of items){
+      const card=document.createElement('div');card.className='collectionItem';
+      const img=document.createElement('img');img.src=item.data;img.alt=item.name;
+      const name=document.createElement('b');name.textContent=item.name;
+      const type=document.createElement('small');type.textContent=(item.type==='stamp'?'Stempel':item.type==='signature'?'Tanda tangan':'Lainnya');
+      const actions=document.createElement('div');actions.className='row';
+      const use=document.createElement('button');use.className='primary';use.textContent='Gunakan';
+      use.onclick=()=>{assetData=item.data;showAsset(assetData);closeModal('assetCollectionModal');$('assetBox').scrollIntoView({behavior:'smooth',block:'nearest'})};
+      const del=document.createElement('button');del.className='danger';del.textContent='Hapus';
+      del.onclick=async()=>{if(confirm('Hapus “'+item.name+'” dari koleksi?')){await collectionRequest('readwrite','delete',item.id);renderAssetCollection()}};
+      actions.append(use,del);card.append(img,name,type,actions);host.append(card);
+    }
+  }catch(err){host.innerHTML='<div class="status">Koleksi tidak dapat dibuka: '+err.message+'</div>'}
+}
+async function saveAssetToCollection(){
+  if(!assetData){alert('Pilih atau buat tanda tangan/stempel terlebih dahulu.');return}
+  const name=$('collectionName').value.trim();
+  if(!name){$('collectionName').focus();alert('Isi nama koleksi terlebih dahulu.');return}
+  try{
+    await collectionRequest('readwrite','put',{id:crypto.randomUUID(),name,type:$('collectionType').value,data:assetData,createdAt:Date.now()});
+    $('collectionName').value='';
+    $('collectionSaveHint').textContent='Berhasil disimpan ke koleksi perangkat ini.';
+    await renderAssetCollection();
+  }catch(err){alert('Gagal menyimpan koleksi: '+err.message)}
+}
+
+const JSZIP_URL='https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+async function makeCollectionBackupZip(){
+  const btn=$('backupCollectionZip');
+  try{
+    const items=await collectionRequest('readonly','all');
+    if(!items.length){alert('Koleksi masih kosong.');return}
+    btn.disabled=true;btn.textContent='⏳ Menyiapkan ZIP…';
+    const JSZip=(await import(JSZIP_URL)).default,zip=new JSZip();
+    const manifest={format:'SignPDFMobileAssets',version:1,createdAt:new Date().toISOString(),items:[]};
+    for(let i=0;i<items.length;i++){
+      const item=items[i],match=String(item.data||'').match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
+      if(!match)throw new Error('Data gambar "'+item.name+'" tidak valid.');
+      const mime=match[1]||'application/octet-stream';
+      const ext=mime.includes('png')?'png':/jpe?g/i.test(mime)?'jpg':mime.includes('webp')?'webp':'bin';
+      const filename='assets/'+String(i+1).padStart(3,'0')+'.'+ext;
+      const bytes=match[2]?Uint8Array.from(atob(match[3]),c=>c.charCodeAt(0)):new TextEncoder().encode(decodeURIComponent(match[3]));
+      zip.file(filename,bytes);
+      manifest.items.push({name:item.name,type:item.type,createdAt:item.createdAt,file:filename,mime});
+    }
+    zip.file('manifest.json',JSON.stringify(manifest,null,2));
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='SignPDFMobile_Gallery_Backup_'+new Date().toISOString().slice(0,10)+'.zip';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    $('collectionSaveHint').textContent='Backup ZIP berhasil dibuat ('+items.length+' item). Simpan di tempat aman.';
+  }catch(err){alert('Backup gagal: '+err.message)}
+  finally{btn.disabled=false;btn.textContent='⬇️ Backup ZIP'}
+}
+function blobToDataURL(blob){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(reader.error||new Error('Gagal membaca gambar dari ZIP.'));
+    reader.readAsDataURL(blob);
+  });
+}
+async function restoreCollectionFromZip(file){
+  if(!file)return;
+  const btn=$('restoreCollectionZip');
+  try{
+    btn.disabled=true;btn.textContent='⏳ Membaca ZIP…';
+    const JSZip=(await import(JSZIP_URL)).default,zip=await JSZip.loadAsync(file);
+    const mf=zip.file('manifest.json');
+    if(!mf)throw new Error('manifest.json tidak ditemukan. Ini bukan file backup Gallery.');
+    const manifest=JSON.parse(await mf.async('text'));
+    if(manifest.format!=='SignPDFMobileAssets'||!Array.isArray(manifest.items))throw new Error('Format backup tidak dikenali.');
+    if(!manifest.items.length){alert('Backup tidak berisi item.');return}
+    const restored=[];
+    for(const meta of manifest.items){
+      const zf=meta.file&&zip.file(meta.file);
+      if(!zf)throw new Error('File gambar untuk "'+(meta.name||'item')+'" tidak ditemukan.');
+      restored.push({id:crypto.randomUUID(),name:String(meta.name||'Item dipulihkan').slice(0,60),
+        type:['signature','stamp','other'].includes(meta.type)?meta.type:'other',
+        data:await blobToDataURL(await zf.async('blob')),createdAt:Number(meta.createdAt)||Date.now()});
+    }
+    const replace=confirm('Backup berisi '+restored.length+' item.\\n\\nOK = GANTI seluruh koleksi saat ini.\\nBatal = GABUNGKAN dengan koleksi saat ini.');
+    if(replace)await collectionRequest('readwrite','clear');
+    for(const item of restored)await collectionRequest('readwrite','put',item);
+    await renderAssetCollection();
+    $('collectionSaveHint').textContent=restored.length+' item berhasil dipulihkan.';
+    alert(restored.length+' item berhasil dipulihkan ke Gallery.');
+  }catch(err){alert('Pemulihan gagal: '+err.message)}
+  finally{btn.disabled=false;btn.textContent='⬆️ Pulihkan dari ZIP';$('restoreCollectionFile').value=''}
+}
 
 async function loadLibs(){
   if(!pdfjsLib) pdfjsLib=await import(PDFJS_URL);
@@ -702,6 +861,11 @@ $('docGallery').onclick=()=>$('docImageInput').click();
 $('docPdf').onclick=()=>$('docPdfInput').click();
 $('assetGallery').onclick=()=>{$('assetInput').click()};
 $('drawSign').onclick=()=>{openModal('signModal');resizePad()};
+$('openAssetCollection').onclick=async()=>{openModal('assetCollectionModal');await renderAssetCollection()};
+$('saveAssetToCollection').onclick=saveAssetToCollection;
+$('backupCollectionZip').onclick=makeCollectionBackupZip;
+$('restoreCollectionZip').onclick=()=>$('restoreCollectionFile').click();
+$('restoreCollectionFile').onchange=e=>restoreCollectionFromZip(e.target.files?.[0]);
 
 $('docImageInput').onchange=async e=>{
   try{
