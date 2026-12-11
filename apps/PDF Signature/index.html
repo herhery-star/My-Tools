@@ -142,17 +142,25 @@ h2::before{
   position:relative;
   display:flex;justify-content:center;align-items:center;
   min-height:310px;padding:12px;
-  touch-action:none;
+  touch-action:pan-x pan-y;
   overflow:auto;
 }
+.pageStage{
+  position:relative;flex:0 0 auto;
+  margin:0 auto;
+}
+.pageContent{
+  position:absolute;left:0;top:0;
+  transform-origin:top left;
+}
 #pdfCanvas{
-  max-width:100%;height:auto;display:block;background:#fff;
+  display:block;width:auto;max-width:none;height:auto;background:#fff;
   box-shadow:0 8px 28px rgba(0,0,0,.35);
 }
-#overlay{position:absolute;inset:12px;pointer-events:none}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sig{
   position:absolute;pointer-events:auto;touch-action:none;user-select:none;
-  border:1px dashed transparent;
+  border:1px dashed transparent;cursor:move;
 }
 .sig.selected{
   border-color:#3b82f6;
@@ -257,7 +265,7 @@ label.fileBtn{
   .bottom{padding-left:10px;padding-right:10px}
   .bottom button{min-height:48px;font-size:13px}
   .canvasWrap{min-height:280px;padding:8px}
-  #overlay{inset:8px}
+  #overlay{inset:0}
   .sheet{padding-left:13px;padding-right:13px}
 }
 @media(orientation:landscape) and (max-height:560px){
@@ -362,9 +370,9 @@ label.fileBtn{
   }
 
   #pdfCanvas{
-    max-width:100%;
+    max-width:none;
     height:auto;
-    margin:auto;
+    margin:0;
   }
 
   .toolbar{
@@ -439,6 +447,136 @@ label.fileBtn{
   }
 }
 
+
+
+/* DESKTOP / LANDSCAPE TABLET: controls on the left, document page on the right. */
+@media (min-width:900px) and (orientation:landscape){
+  .app{
+    display:grid;
+    grid-template-columns:minmax(270px,330px) minmax(0,1fr);
+    grid-template-rows:auto auto auto auto;
+    column-gap:16px;
+    row-gap:0;
+    align-items:start;
+    max-width:1600px;
+    padding:0 16px 108px;
+  }
+  .app>header{grid-column:1/-1;grid-row:1}
+  .app>.card:nth-of-type(1){grid-column:1;grid-row:2}
+  .app>.card:nth-of-type(2){grid-column:1;grid-row:3}
+  .app>.card:nth-of-type(3){
+    grid-column:2;grid-row:2 / span 2;
+    display:grid;
+    grid-template-columns:minmax(155px,190px) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;
+    column-gap:12px;
+    align-items:start;
+    min-width:0;
+    padding:12px;
+    margin-top:8px;
+    border:1px solid rgba(228,232,239,.9);
+    border-radius:16px;
+    box-shadow:var(--shadow-soft);
+  }
+  .app>.card:nth-of-type(3)>h2{
+    grid-column:1/-1;
+    grid-row:1;
+    padding:0;
+    margin:0 0 10px;
+  }
+  .app>.card:nth-of-type(3)>.viewer{
+    grid-column:2;
+    grid-row:2;
+    min-width:0;
+    width:100%;
+    border-radius:14px;
+  }
+  .app>.card:nth-of-type(3)>.toolbar{
+    grid-column:1;
+    grid-row:2;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:8px;
+    padding:0;
+    margin:0;
+    overflow:visible;
+    min-width:0;
+  }
+  .app>.card:nth-of-type(3)>.toolbar .tool{
+    width:100%;
+    min-height:42px;
+    white-space:normal;
+    text-align:left;
+  }
+  .app>.card:nth-of-type(3)>#selectionStatus{
+    grid-column:1/-1;
+    grid-row:3;
+    padding:9px 0 0;
+    margin:0;
+  }
+  .app>.card:nth-of-type(4){
+    grid-column:1/-1;
+    grid-row:4;
+    margin-top:12px;
+  }
+  .canvasWrap{
+    min-height:clamp(460px,70vh,850px);
+    max-height:calc(100vh - 190px);
+    padding:12px;
+  }
+  .pagebar{border-radius:0}
+  .app>.card:nth-of-type(1),
+  .app>.card:nth-of-type(2){
+    padding:14px;
+    border-radius:16px;
+    border:1px solid rgba(228,232,239,.9);
+    box-shadow:var(--shadow-soft);
+    margin-top:8px;
+  }
+  .app>.card:nth-of-type(1) .grid,
+  .app>.card:nth-of-type(2) .grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+/* Center the PDF page inside the black viewing area. JS anchors oversized pages to the scroll origin. */
+.canvasWrap > .pageStage{
+  margin-left:auto;
+  margin-right:auto;
+}
+
+/* On narrower screens and portrait tablets, retain the comfortable stacked layout. */
+
+
+/* Center the PDF strictly inside its own black viewing viewport. */
+.canvasWrap{
+  display:flex !important;
+  justify-content:center;
+  align-items:center;
+  position:relative;
+}
+.canvasWrap > .pageStage{
+  flex:0 0 auto;
+  margin:0 !important;
+  left:0 !important;
+  top:0 !important;
+}
+
+
+/* Coordinate integrity: never shrink the page canvas independently of its overlay. */
+#pdfCanvas{
+  max-height:none !important;
+  max-width:none !important;
+}
+#pageContent{
+  transform:none !important;
+  transform-origin:top left;
+}
+#overlay{
+  inset:0 !important;
+}
+
 </style>
 </head>
 <body>
@@ -484,8 +622,12 @@ label.fileBtn{
   <div class="viewer">
     <div class="pagebar"><button id="prevPage">‹</button><span id="pageInfo">Belum ada dokumen</span><button id="nextPage">›</button></div>
     <div class="canvasWrap" id="canvasWrap">
-      <canvas id="pdfCanvas"></canvas>
-      <div id="overlay"></div>
+      <div class="pageStage" id="pageStage">
+        <div class="pageContent" id="pageContent">
+          <canvas id="pdfCanvas"></canvas>
+          <div id="overlay"></div>
+        </div>
+      </div>
       <div id="emptyMsg" class="empty">Pilih dokumen untuk mulai.</div>
     </div>
   </div>
@@ -493,11 +635,11 @@ label.fileBtn{
     <button class="tool" id="rotate">↻ Putar</button>
     <button class="tool" id="duplicate">⧉ Duplikat</button>
     <button class="tool" id="lockRatio">🔒 Rasio: ON</button>
+    <button class="tool" id="lockPosition">🔓 Posisi: OFF</button>
     <button class="tool danger" id="deleteSig">🗑 Hapus</button>
 
-    <button class="tool" id="fit">↔ Fit</button>
   </div>
-  <div class="status" id="selectionStatus">Pilih tanda tangan/stempel lalu geser. Tarik titik biru di sudut kanan bawah untuk mengubah ukuran. 🔒 Rasio ON menjaga bentuk asli.</div>
+  <div class="status" id="selectionStatus">Pilih tanda tangan/stempel lalu geser ke posisi yang diinginkan; tarik titik biru untuk mengubah ukuran.</div>
 </section>
 
 <section class="card">
@@ -719,21 +861,91 @@ function fileToDataURL(f){return new Promise((res,rej)=>{const r=new FileReader(
 function loadImage(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
 
 async function renderPage(){
-  if(!docs.length){$('emptyMsg').classList.remove('hidden');$('pdfCanvas').classList.add('hidden');$('overlay').innerHTML='';setStatus('Belum ada dokumen');return}
-  $('emptyMsg').classList.add('hidden');$('pdfCanvas').classList.remove('hidden');
-  const d=docs[page-1], c=$('pdfCanvas'), ctx=c.getContext('2d');
-  if(d.type==='image'){
-    const img=await loadImage(d.source);
-    const maxW=Math.min($('canvasWrap').clientWidth-16,680), scale=Math.min(1,maxW/img.naturalWidth);
-    c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);ctx.drawImage(img,0,0,c.width,c.height);
-  }else{
-    await loadLibs(); const p=await pdfDoc.getPage(d.page);
-    const base=p.getViewport({scale:1}), maxW=Math.min($('canvasWrap').clientWidth-16,680);
-    const scale=maxW/base.width, vp=p.getViewport({scale});c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
-    await p.render({canvasContext:ctx,viewport:vp}).promise;
+  if(!docs.length){
+    $('emptyMsg').classList.remove('hidden');
+    $('pdfCanvas').classList.add('hidden');
+    $('pageStage').classList.add('hidden');
+    $('overlay').innerHTML='';
+    setStatus('Belum ada dokumen');
+    return;
   }
+
+  $('emptyMsg').classList.add('hidden');
+  $('pdfCanvas').classList.remove('hidden');
+  $('pageStage').classList.remove('hidden');
+
+  const d=docs[page-1], c=$('pdfCanvas'), ctx=c.getContext('2d');
+  let baseWidth, baseHeight, drawPage=null, img=null;
+
+  if(d.type==='image'){
+    img=await loadImage(d.source);
+    const maxW=Math.max(120,$('canvasWrap').clientWidth-32);
+    const fitScale=Math.min(1,maxW/img.naturalWidth);
+    baseWidth=Math.max(1,Math.round(img.naturalWidth*fitScale));
+    baseHeight=Math.max(1,Math.round(img.naturalHeight*fitScale));
+  }else{
+    await loadLibs();
+    drawPage=await pdfDoc.getPage(d.page);
+    const base=drawPage.getViewport({scale:1});
+    const maxW=Math.max(120,$('canvasWrap').clientWidth-32);
+    const fitScale=maxW/base.width;
+    baseWidth=Math.max(1,Math.round(base.width*fitScale));
+    baseHeight=Math.max(1,Math.round(base.height*fitScale));
+  }
+
+  // The canvas and signature coordinates stay at the fit-size coordinate system.
+  c.width=baseWidth;
+  c.height=baseHeight;
+  // The canvas and overlay must share the exact same displayed size.
+  // Some desktop CSS rules previously applied max-height to the canvas only,
+  // shrinking the page image while leaving the signature overlay unscaled.
+  c.style.width=baseWidth+'px';
+  c.style.height=baseHeight+'px';
+  c.style.maxWidth='none';
+  c.style.maxHeight='none';
+  $('pageContent').style.width=baseWidth+'px';
+  $('pageContent').style.height=baseHeight+'px';
+  $('pageContent').style.transform='none';
+  $('pageStage').style.width=baseWidth+'px';
+  $('pageStage').style.height=baseHeight+'px';
+  centerPageInBlackBox();
+
+  if(d.type==='image'){
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.drawImage(img,0,0,c.width,c.height);
+  }else{
+    const base=drawPage.getViewport({scale:1});
+    const viewport=drawPage.getViewport({scale:baseWidth/base.width});
+    await drawPage.render({canvasContext:ctx,viewport}).promise;
+  }
+
+  // Keep page-specific signature coordinates aligned to the current fit-size canvas.
+  for(const item of (placements[page]||[])){
+    if(!item.canvasW || !item.canvasH){
+      item.canvasW=baseWidth; item.canvasH=baseHeight;
+    }
+  }
+
   $('pageInfo').textContent=`Halaman ${page} / ${docs.length}`;
   renderPlacements();
+}
+function centerPageInBlackBox(){
+  const wrap=$('canvasWrap');
+  const stage=$('pageStage');
+  if(!wrap || !stage || stage.classList.contains('hidden')) return;
+
+  // Center within the black viewport only. Do not add manual offsets:
+  // flex alignment already performs the centering exactly once.
+  const fitsX=stage.offsetWidth <= wrap.clientWidth;
+  const fitsY=stage.offsetHeight <= wrap.clientHeight;
+  wrap.style.justifyContent=fitsX?'center':'flex-start';
+  wrap.style.alignItems=fitsY?'center':'flex-start';
+
+  // Oversized pages start at the scroll origin so their edges remain reachable.
+  stage.style.position='relative';
+  stage.style.left='0px';
+  stage.style.top='0px';
+  stage.style.margin='0';
 }
 $('prevPage').onclick=()=>{if(page>1){page--;selected=null;renderPage()}};
 $('nextPage').onclick=()=>{if(page<docs.length){page++;selected=null;renderPage()}};
@@ -762,15 +974,25 @@ function renderPlacements(){
   const active=selectedObj ? selectedObj.lockRatio!==false : defaultLockRatio;
   $('lockRatio').textContent=active?'🔒 Rasio: ON':'🔓 Rasio: OFF';
   $('lockRatio').classList.toggle('ratioOn',active);
+  const positionLocked=selectedObj?.lockPosition===true;
+  $('lockPosition').textContent=positionLocked?'🔒 Posisi: ON':'🔓 Posisi: OFF';
+  $('lockPosition').classList.toggle('ratioOn',positionLocked);
+  $('lockPosition').disabled=!selectedObj;
   $('selectionStatus').textContent=selectedObj
-    ? 'Objek dipilih. Geser atau tarik titik biru untuk mengubah ukuran. 🔒 Rasio '+(active?'ON':'OFF')+'.'
-    : 'Pilih tanda tangan/stempel lalu geser. Tarik titik biru di sudut kanan bawah untuk mengubah ukuran. 🔒 Rasio ON menjaga bentuk asli.';
+    ? (positionLocked?'Posisi objek terkunci.':'Posisi objek bebas digeser.')+' Tarik titik biru untuk mengubah ukuran. Rasio '+(active?'ON':'OFF')+'.'
+    : 'Pilih tanda tangan/stempel untuk mengatur posisi dan ukurannya.';
   const ov=$('overlay');ov.innerHTML=''; const cw=$('pdfCanvas').width,ch=$('pdfCanvas').height;
   for(const p of arr()){
     const el=document.createElement('div');el.className='sig'+(p.id===selected?' selected':'');el.dataset.id=p.id;
     el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.width=p.w+'px';el.style.height=p.h+'px';el.style.transform=`rotate(${p.rot}deg)`;
     el.innerHTML=`<img src="${p.src}"><i class="handle"></i>`;
-    el.onpointerdown=e=>{if(e.target.classList.contains('handle'))return;startDrag(e,p,el)};
+    el.onpointerdown=e=>{
+      if(e.target.classList.contains('handle'))return;
+      selected=p.id;
+      el.classList.add('selected');
+      if(p.lockPosition===true){renderPlacements();return;}
+      startDrag(e,p,el);
+    };
     el.onclick=e=>{e.stopPropagation();selected=p.id;renderPlacements()};
     el.querySelector('.handle').onpointerdown=e=>{e.stopPropagation();startResize(e,p,el)};
     ov.appendChild(el);
@@ -778,31 +1000,66 @@ function renderPlacements(){
 }
 $('overlay').onclick=()=>{selected=null;renderPlacements()};
 function startDrag(e,p,el){
-  el.setPointerCapture?.(e.pointerId);const sx=e.clientX,sy=e.clientY,ox=p.x,oy=p.y;
-  const move=q=>{p.x=Math.max(0,Math.min($('pdfCanvas').width-p.w,ox+q.clientX-sx));p.y=Math.max(0,Math.min($('pdfCanvas').height-p.h,oy+q.clientY-sy));el.style.left=p.x+'px';el.style.top=p.y+'px'};
-  const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
-}
-function startResize(e,p,el){
-  el.setPointerCapture?.(e.pointerId);
-  const sx=e.clientX,sy=e.clientY,ow=p.w,oh=p.h;
-  const ratio=p.ratio || (ow/oh) || 2.4;
+  e.preventDefault();
+  e.stopPropagation();
+  const sx=e.clientX,sy=e.clientY,ox=p.x,oy=p.y;
+  const pageRect=$('pageContent').getBoundingClientRect();
+  const scaleX=pageRect.width/Math.max(1,$('pdfCanvas').width);
+  const scaleY=pageRect.height/Math.max(1,$('pdfCanvas').height);
   const move=q=>{
-    let nw=Math.max(40,ow+q.clientX-sx);
-    let nh;
-    if(p.lockRatio!==false){
-      nh=nw/ratio;
-    }else{
-      nh=Math.max(25,oh+q.clientY-sy);
-    }
-    p.w=nw;p.h=nh;
-    el.style.width=p.w+'px';el.style.height=p.h+'px';
+    const dx=(q.clientX-sx)/Math.max(.0001,scaleX);
+    const dy=(q.clientY-sy)/Math.max(.0001,scaleY);
+    p.x=Math.max(0,Math.min(Math.max(0,$('pdfCanvas').width-p.w),ox+dx));
+    p.y=Math.max(0,Math.min(Math.max(0,$('pdfCanvas').height-p.h),oy+dy));
+    el.style.left=p.x+'px';
+    el.style.top=p.y+'px';
   };
   const up=()=>{
-    el.removeEventListener('pointermove',move);
-    el.removeEventListener('pointerup',up);
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',up);
+    window.removeEventListener('pointercancel',up);
   };
-  el.addEventListener('pointermove',move);
-  el.addEventListener('pointerup',up);
+  window.addEventListener('pointermove',move,{passive:false});
+  window.addEventListener('pointerup',up,{once:true});
+  window.addEventListener('pointercancel',up,{once:true});
+}
+function startResize(e,p,el){
+  e.preventDefault();
+  e.stopPropagation();
+  selected=p.id;
+  el.classList.add('selected');
+  const sx=e.clientX,sy=e.clientY,ow=p.w,oh=p.h;
+  const pageRect=$('pageContent').getBoundingClientRect();
+  const scaleX=pageRect.width/Math.max(1,$('pdfCanvas').width);
+  const scaleY=pageRect.height/Math.max(1,$('pdfCanvas').height);
+  const ratio=p.ratio || (ow/oh) || 2.4;
+  const move=q=>{
+    let nw=Math.max(40,ow+(q.clientX-sx)/Math.max(.0001,scaleX));
+    let nh=p.lockRatio!==false
+      ? nw/ratio
+      : Math.max(25,oh+(q.clientY-sy)/Math.max(.0001,scaleY));
+
+    const maxW=Math.max(40,$('pdfCanvas').width-p.x);
+    const maxH=Math.max(25,$('pdfCanvas').height-p.y);
+    if(p.lockRatio!==false){
+      nw=Math.min(nw,maxW,maxH*ratio);
+      nh=nw/ratio;
+    }else{
+      nw=Math.min(nw,maxW);
+      nh=Math.min(nh,maxH);
+    }
+    p.w=nw;p.h=nh;
+    el.style.width=p.w+'px';
+    el.style.height=p.h+'px';
+  };
+  const up=()=>{
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',up);
+    window.removeEventListener('pointercancel',up);
+  };
+  window.addEventListener('pointermove',move,{passive:false});
+  window.addEventListener('pointerup',up,{once:true});
+  window.addEventListener('pointercancel',up,{once:true});
 }
 let defaultLockRatio=true;
 $('lockRatio').onclick=()=>{
@@ -813,11 +1070,16 @@ $('lockRatio').onclick=()=>{
   $('lockRatio').textContent=active?'🔒 Rasio: ON':'🔓 Rasio: OFF';
   renderPlacements();
 };
+$('lockPosition').onclick=()=>{
+  const p=arr().find(x=>x.id===selected);
+  if(!p)return;
+  p.lockPosition=p.lockPosition!==true;
+  renderPlacements();
+};
 $('rotate').onclick=()=>{const p=arr().find(x=>x.id===selected);if(p){p.rot=(p.rot+90)%360;renderPlacements()}};
 $('duplicate').onclick=()=>{const p=arr().find(x=>x.id===selected);if(p){const n={...p,id:crypto.randomUUID(),x:p.x+15,y:p.y+15};arr().push(n);selected=n.id;renderPlacements()}};
 $('deleteSig').onclick=()=>{const a=arr(),i=a.findIndex(x=>x.id===selected);if(i>=0){a.splice(i,1);selected=null;renderPlacements()}};
 
-$('fit').onclick=()=>{const p=arr().find(x=>x.id===selected);if(p){p.x=($('pdfCanvas').width-p.w)/2;p.y=($('pdfCanvas').height-p.h)/2;renderPlacements()}};
 $('newBtn').onclick=()=>{if(confirm('Mulai dokumen baru? Semua perubahan yang belum diekspor akan hilang.'))location.reload()};
 
 function resizePad(){
@@ -1028,7 +1290,26 @@ $('shareBtn').onclick=async()=>{
   }
 };
 
-window.addEventListener('resize',()=>{if(docs.length)renderPage()});
+let resizeTimer=null;
+window.addEventListener('resize',()=>{
+  if(!docs.length)return;
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(()=>{
+    const oldW=$('pdfCanvas').width||1, oldH=$('pdfCanvas').height||1;
+    renderPage().then(()=>{
+      const newW=$('pdfCanvas').width||1, newH=$('pdfCanvas').height||1;
+      const list=placements[page]||[];
+      if(oldW!==newW || oldH!==newH){
+        const rx=newW/oldW, ry=newH/oldH;
+        for(const item of list){
+          item.x*=rx; item.y*=ry; item.w*=rx; item.h*=ry;
+          item.canvasW=newW; item.canvasH=newH;
+        }
+        renderPlacements();
+      }
+    });
+  },150);
+});
 </script>
 </body>
 </html>
