@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b46"><title>BRIMOLA — Outstanding Fund Monitor</title>
+<style>
+:root{--navy:#172b46;--blue:#eaf1f9;--orange:#f6d9c4;--green:#e9f2e6;--ink:#243449;--muted:#64748b;--line:#66788a;--bg:#eef2f6}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg)}
+header{height:44px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 13px}
+.brand{font-size:18px;font-weight:900;letter-spacing:1.5px}.sub{font-size:8px;letter-spacing:1px;color:#cbd7e5}
+.toolbar{min-height:38px;background:white;border-bottom:1px solid #d5dee8;display:flex;gap:5px;align-items:center;justify-content:center;padding:4px;flex-wrap:wrap}
+button{border:1px solid #b8c6d5;background:white;color:var(--navy);border-radius:7px;padding:8px 11px;font-size:11px;font-weight:700;cursor:pointer}
+button.primary{background:var(--navy);border-color:var(--navy);color:white}button.soft{background:var(--blue)}button.danger{color:#a12b2b}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{max-width:650px;margin:10px auto;padding:0 9px 24px}
+.panel{background:white;border:1px solid #d5dee8;border-radius:12px;padding:12px;margin-bottom:10px}
+h2{font-size:14px;margin:0}.section-title{background:var(--navy);color:white;padding:6px 8px;font-size:10px;font-weight:900;letter-spacing:.3px;display:flex;justify-content:space-between}
+.report{background:white;border:1px solid #9eacba;padding:7px;display:flex;flex-direction:column;gap:4px;max-width:520px;margin:0 auto}
+.report-title{text-align:center;font-size:clamp(12px,3.5vw,16px);font-weight:900;border-bottom:2px solid var(--navy);padding:3px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:10px;font-weight:bold}
+.meta div{border:1px solid #9eacba;padding:4px;display:flex;justify-content:space-between;gap:3px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(8px,2.45vw,10px);line-height:1.12}
+th,td{border:1px solid var(--line);padding:3px 2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+th{background:#f4d6c2;text-align:center;font-weight:900}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.detail col:nth-child(1){width:5%}.detail col:nth-child(2){width:17%}.detail col:nth-child(3){width:24%}.detail col:nth-child(4){width:27%}.detail col:nth-child(5){width:17%}.detail col:nth-child(6){width:10%}
+.summary col:nth-child(1){width:7%}.summary col:nth-child(2){width:36%}.summary col:nth-child(3){width:37%}.summary col:nth-child(4){width:20%}
+tbody tr:nth-child(even){background:var(--blue)}tbody tr.zero{background:var(--green)!important}tbody tr.paid-row{background:#e3f2df!important;color:#245b32}tfoot td{background:var(--orange);font-weight:900}
+.status-toggle{border:0;border-radius:5px;padding:2px 5px;font-size:14px;font-weight:900;line-height:1.1;min-width:25px;background:transparent;cursor:pointer}.status-paid{color:#16803b}.status-unpaid{color:#d12f35}.status-toggle:focus{outline:2px solid #7ba5d4}\n.report-bottom{display:flex;justify-content:space-between;font-size:8px;color:var(--muted);border-top:1px solid #cbd5e1;padding-top:4px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+input{width:100%;border:1px solid #c5d0dc;border-radius:7px;padding:10px;font:inherit;font-size:14px;color:var(--ink);background:white;min-width:0}
+.edit-card{border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-top:8px;background:#fbfcfe}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:800}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.amount{font-size:11px;color:var(--muted);margin-top:7px;text-align:right}
+.edit-total{background:#edf3fa;border:1px solid #c3d2e2;border-radius:9px;padding:11px;margin-top:10px}
+.edit-total div{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:3px 0}.edit-total strong{color:var(--navy)}
+.actions-bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.modal{position:fixed;inset:0;background:#0d1c2dcc;z-index:10;display:flex;align-items:center;justify-content:center;padding:14px}.modal.hidden{display:none}
+.modal-card{background:white;width:min(100%,430px);max-height:82vh;overflow:auto;border-radius:12px;padding:13px}
+.history-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #d6dee7;border-radius:8px;padding:9px;margin-top:7px;font-size:12px}
+.history-row small{display:block;color:var(--muted);margin-top:3px}
+.hidden{display:none!important}.muted{color:var(--muted)}
+@media(max-width:380px){.toolbar button{padding:7px 8px;font-size:10px}.report{padding:5px}.report table{font-size:8px}.report th,.report td{padding:2px 1px}.section-title{font-size:9px}}
+@media print{body{background:white}header,.toolbar,.no-print{display:none!important}main{margin:0;padding:0;max-width:none}.report{max-width:none;border:1px solid #777}.panel{border:0;padding:0}}
+</style></head>
+<body>
+<header><div><div class="brand">BRIMOLA</div><div class="sub">OUTSTANDING FUND MONITOR</div></div><div class="sub" id="modeLabel">MODE LAPORAN</div></header>
+<nav class="toolbar no-print">
+ <button id="editBtn">Edit data</button><button class="primary" id="saveBtn">Simpan laporan</button><button id="historyBtn">Riwayat</button><button id="backupBtn">Backup</button><button id="printBtn">PDF / Cetak</button>
+</nav>
+<main>
+<section id="reportView" class="report">
+ <div class="report-title">DANA BRIMOLA YANG BELUM KEMBALI</div>
+ <div class="meta"><div><span>TANGGAL</span><b id="viewDate">-</b></div><div><span>WAKTU</span><b id="viewTime">-</b></div></div>
+ <div class="section-title"><span>RINCIAN DANA</span><span>Rp16.000 / TABUNG</span></div>
+ <table class="detail"><colgroup><col><col><col><col><col></colgroup><thead><tr><th>NO</th><th>TGL BRIMOLA</th><th>SOPIR</th><th class="num">NOMINAL</th><th class="num">TABUNG</th><th>STATUS</th></tr></thead><tbody id="detailBody"></tbody><tfoot><tr><td colspan="3">SISA BELUM TERBAYAR</td><td class="num" id="detailMoney">0</td><td class="num" id="detailQty">0</td><td></td></tr></tfoot></table>
+ <div class="section-title"><span>TOTAL PER SOPIR</span><span id="driverCount">7 SOPIR</span></div>
+ <table class="summary"><colgroup><col><col><col><col></colgroup><thead><tr><th>NO</th><th>SOPIR</th><th class="num">NOMINAL</th><th class="num">TABUNG</th></tr></thead><tbody id="summaryBody"></tbody><tfoot><tr><td colspan="2">TOTAL</td><td class="num" id="summaryMoney">0</td><td class="num" id="summaryQty">0</td></tr></tfoot></table>
+ <div class="report-bottom"><span>BRIMOLA • SNAPSHOT SALDO TERAKHIR</span><span id="reportClock">WITA</span></div>
+</section>
+<section id="editView" class="hidden">
+ <div class="panel">
+  <h2>INFORMASI LAPORAN</h2><div class="form-grid" style="margin-top:10px">
+   <div><label for="reportDate">Tanggal laporan</label><input id="reportDate" type="date"></div>
+   <div><label for="reportTime">Waktu laporan (WITA)</label><input id="reportTime" type="time"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>DATA SOPIR</h2><span class="muted" id="rowCount" style="font-size:11px">0 baris</span></div>
+  <div id="editRows"></div>
+  <button class="soft" id="addRow" style="width:100%;margin-top:10px">＋ Tambah baris sopir</button>
+  <div class="edit-total"><div><span>Total sopir bersaldo</span><strong id="activeCount">0</strong></div><div><span>Total tabung</span><strong id="editQty">0</strong></div><div><span>Total nominal</span><strong id="editMoney">Rp0</strong></div></div>
+  <div class="actions-bottom"><button id="cancelEdit">Batal</button><button class="primary" id="applyEdit">Simpan & lihat laporan</button></div>
+ </div>
+</section>
+</main>
+<div class="modal hidden" id="historyModal"><div class="modal-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>RIWAYAT SNAPSHOT</b><button id="closeHistory">Tutup</button></div><div id="historyList"></div></div></div>
+<script>
+const RATE=16000,MASTER=["M. JUFRI","BAIM","KASMAN","BAHTIAR","DAUS","H. ISMAIL","HARUNA"],DRAFT="brimola-v5-draft",SNAPS="brimola-v5-snapshots";
+let rows=[],seq=1,backupState=null;
+const $=id=>document.getElementById(id),fmt=n=>(Number(n)||0).toLocaleString("id-ID"),money=n=>"Rp"+fmt(n);
+function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function timeNow(){return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Makassar",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date())}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function dateShort(v){if(!v)return "–";return new Date(v+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"2-digit"})}
+function outstandingQty(){return rows.reduce((a,r)=>a+(r.paid?0:Math.max(0,Number(r.qty)||0)),0)}
+function sums(){const m=new Map(MASTER.map(n=>[n,0]));rows.forEach(r=>{const n=r.name.trim();if(n&&!r.paid)m.set(n,(m.get(n)||0)+Math.max(0,Number(r.qty)||0))});return m}
+function renderReport(){
+ const q=outstandingQty(),sm=sums(),names=[...MASTER,...[...sm.keys()].filter(n=>!MASTER.includes(n))];
+ $("viewDate").textContent=$("reportDate").value?dateShort($("reportDate").value):"–";$("viewTime").textContent=($("reportTime").value||"–")+" WITA";$("reportClock").textContent=($("reportTime").value||"")+" WITA";
+ $("detailBody").innerHTML=rows.map((r,i)=>`<tr class="${r.paid?"paid-row":""}"><td>${i+1}</td><td>${dateShort(r.date)}</td><td><b>${esc(r.name||"–")}</b></td><td class="num">${fmt((Number(r.qty)||0)*RATE)}</td><td class="num">${fmt(r.qty)}</td><td style="text-align:center"><button class="status-toggle ${r.paid?"status-paid":"status-unpaid"}" data-status="${r.id}" title="${r.paid?"Terbayar":"Belum terbayar"}" aria-label="${r.paid?"Tandai belum terbayar":"Tandai terbayar"}">${r.paid?"✓":"×"}</button></td></tr>`).join("");
+ $("detailMoney").textContent=fmt(q*RATE);$("detailQty").textContent=fmt(q);$("driverCount").textContent=names.length+" SOPIR";
+ $("summaryBody").innerHTML=names.map((n,i)=>{const v=sm.get(n)||0;return `<tr class="${v===0?"zero":""}"><td>${i+1}</td><td><b>${esc(n)}</b></td><td class="num">${v?fmt(v*RATE):"–"}</td><td class="num">${v?fmt(v):"–"}</td></tr>`}).join("");
+ $("summaryMoney").textContent=fmt(q*RATE);$("summaryQty").textContent=fmt(q);
+}
+function renderEdit(){
+ $("reportDate").value=$("reportDate").value||today();$("reportTime").value=$("reportTime").value||timeNow();
+ $("rowCount").textContent=rows.length+" baris";
+ $("editRows").innerHTML=rows.map((r,i)=>`<div class="edit-card" data-card="${r.id}">
+ <div class="card-head"><span>BARIS ${i+1} ${r.paid?'· ✓ TERBAYAR':'· × BELUM TERBAYAR'}</span><button class="danger" data-delete="${r.id}">Hapus</button></div>
+ <div style="margin-bottom:8px"><label>Nama sopir</label><input data-id="${r.id}" data-field="name" value="${esc(r.name)}" placeholder="Masukkan nama sopir"></div>
+ <div class="fields"><div><label>Tanggal Brimola</label><input type="date" data-id="${r.id}" data-field="date" value="${esc(r.date)}"></div><div><label>Jumlah tabung</label><input type="number" min="0" step="1" inputmode="numeric" data-id="${r.id}" data-field="qty" value="${esc(r.qty)}" placeholder="0"></div></div>
+ <div class="amount">Nominal otomatis: <b>${money((Number(r.qty)||0)*RATE)}</b></div></div>`).join("");
+ $("activeCount").textContent=rows.filter(r=>r.name.trim()&&(Number(r.qty)||0)>0).length;
+ $("editQty").textContent=fmt(outstandingQty());$("editMoney").textContent=money(outstandingQty()*RATE);
+}
+function persistDraft(){try{localStorage.setItem(DRAFT,JSON.stringify({date:$("reportDate").value,time:$("reportTime").value,rows}))}catch(e){}}
+function showEdit(){backupState={date:$("reportDate").value,time:$("reportTime").value,rows:JSON.parse(JSON.stringify(rows))};$("reportView").classList.add("hidden");$("editView").classList.remove("hidden");$("modeLabel").textContent="MODE INPUT / EDIT";renderEdit();window.scrollTo(0,0)}
+function showReport(){renderReport();$("editView").classList.add("hidden");$("reportView").classList.remove("hidden");$("modeLabel").textContent="MODE LAPORAN";window.scrollTo(0,0)}
+function loadSnapshots(){try{return JSON.parse(localStorage.getItem(SNAPS)||"[]")}catch(e){return []}}
+$("detailBody").addEventListener("click",e=>{const id=Number(e.target.dataset.status);if(!id)return;const r=rows.find(x=>x.id===id);if(!r)return;r.paid=!r.paid;persistDraft();renderReport()});
+$("editBtn").onclick=showEdit;
+$("addRow").onclick=()=>{rows.push({id:seq++,name:"",date:$("reportDate").value||today(),qty:0});renderEdit();const a=$("editRows").querySelectorAll('input[data-field="name"]');a[a.length-1]?.focus()};
+$("editRows").addEventListener("input",e=>{const id=+e.target.dataset.id,f=e.target.dataset.field;if(!f)return;const r=rows.find(x=>x.id===id);if(!r)return;r[f]=e.target.value;const card=e.target.closest(".edit-card");if(f==="qty"){card.querySelector(".amount b").textContent=money((Number(r.qty)||0)*RATE);$("editQty").textContent=fmt(outstandingQty());$("editMoney").textContent=money(outstandingQty()*RATE);$("activeCount").textContent=rows.filter(x=>x.name.trim()&&(Number(x.qty)||0)>0).length}if(f==="name")$("activeCount").textContent=rows.filter(x=>x.name.trim()&&(Number(x.qty)||0)>0).length;persistDraft()});
+$("editRows").addEventListener("change",e=>{const id=+e.target.dataset.id,f=e.target.dataset.field;if(!f)return;const r=rows.find(x=>x.id===id);if(r){r[f]=e.target.value;persistDraft()}});
+$("editRows").addEventListener("click",e=>{const id=+e.target.dataset.delete;if(!id)return;if(confirm("Hapus baris sopir ini?")){rows=rows.filter(r=>r.id!==id);renderEdit();persistDraft()}});
+$("cancelEdit").onclick=()=>{if(backupState){rows=backupState.rows;$("reportDate").value=backupState.date;$("reportTime").value=backupState.time}showReport()};
+$("applyEdit").onclick=()=>{if(rows.some(r=>!r.name.trim())){alert("Masih ada nama sopir yang kosong. Lengkapi atau hapus baris tersebut.");return}if(rows.some(r=>!Number.isFinite(Number(r.qty))||Number(r.qty)<0)){alert("Jumlah tabung harus berupa angka nol atau lebih.");return}persistDraft();showReport()};
+$("reportDate").onchange=persistDraft;$("reportTime").onchange=persistDraft;
+$("saveBtn").onclick=()=>{if(rows.some(r=>!r.name.trim())){alert("Lengkapi atau hapus baris tanpa nama sebelum menyimpan snapshot.");return}const list=loadSnapshots();list.unshift({id:Date.now(),date:$("reportDate").value,time:$("reportTime").value,rows:rows.map(({id,...r})=>r),savedAt:new Date().toISOString()});localStorage.setItem(SNAPS,JSON.stringify(list.slice(0,100)));persistDraft();alert("Snapshot laporan berhasil disimpan di browser ini.")};
+function renderHistory(){const list=loadSnapshots();$("historyList").innerHTML=list.length?list.map(s=>{const q=s.rows.reduce((a,r)=>a+(r.paid?0:(Number(r.qty)||0)),0);return `<div class="history-row"><div><b>${esc(s.date)} · ${esc(s.time)} WITA</b><small>${s.rows.length} baris · ${fmt(q)} tabung · ${money(q*RATE)}</small></div><div><button data-open="${s.id}">Buka</button> <button class="danger" data-remove="${s.id}">×</button></div></div>`}).join(""):"<p class='muted'>Belum ada snapshot tersimpan.</p>"}
+$("historyBtn").onclick=()=>{$("historyModal").classList.remove("hidden");renderHistory()};
+$("closeHistory").onclick=()=>$("historyModal").classList.add("hidden");
+$("historyModal").onclick=e=>{if(e.target===$("historyModal"))$("historyModal").classList.add("hidden")};
+$("historyList").onclick=e=>{const open=+e.target.dataset.open,remove=+e.target.dataset.remove;if(remove){localStorage.setItem(SNAPS,JSON.stringify(loadSnapshots().filter(x=>x.id!==remove)));renderHistory();return}if(open){const s=loadSnapshots().find(x=>x.id===open);if(s){rows=s.rows.map(r=>({...r,id:seq++}));$("reportDate").value=s.date;$("reportTime").value=s.time;persistDraft();$("historyModal").classList.add("hidden");showReport()}}};
+$("backupBtn").onclick=()=>{const payload={application:"BRIMOLA",version:6,ratePerCylinder:RATE,masterDrivers:MASTER,draft:{date:$("reportDate").value,time:$("reportTime").value,rows},snapshots:loadSnapshots()};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="BRIMOLA_BACKUP_"+today().replaceAll("-","")+".json";a.click();URL.revokeObjectURL(url)};
+$("printBtn").onclick=()=>window.print();
+function init(){let d;try{d=JSON.parse(localStorage.getItem(DRAFT)||"null")}catch(e){}if(d&&Array.isArray(d.rows)){rows=d.rows.map(r=>({...r,id:seq++}));$("reportDate").value=d.date||today();$("reportTime").value=d.time||timeNow()}else{rows=[{name:"M. JUFRI",date:"2026-10-31",qty:510},{name:"BAIM",date:"2026-12-24",qty:530},{name:"BAHTIAR",date:"2026-12-25",qty:330},{name:"KASMAN",date:"2026-12-25",qty:270},{name:"DAUS",date:"2026-12-25",qty:380}].map(r=>({...r,id:seq++}));$("reportDate").value=today();$("reportTime").value=timeNow();persistDraft()}showReport()}
+init();
+</script></body></html>
