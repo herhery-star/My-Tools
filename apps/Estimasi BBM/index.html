@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -460,7 +461,7 @@ button.action:disabled{opacity:.6;cursor:wait;transform:none;}
     <div class="price-form">
       <div><label>TANGGAL BERLAKU</label><input id="priceDate" type="date"></div>
       <div><label>PRODUK</label><select id="priceProduct"></select></div>
-      <div><label>HARGA / 8 KL</label><input id="priceValue" class="price-input" type="text" inputmode="numeric" placeholder="Contoh: 80.000.000" oninput="formatNominalInput(this)"></div>
+      <div><label>HARGA / 8 KL</label><input id="priceValue" class="price-input" type="text" inputmode="decimal" placeholder="Contoh: 80.000.000,00" oninput="formatNominalInput(this,event)" onchange="formatNominalInput(this)"></div>
       <button class="action primary" onclick="addPrice()">SIMPAN HARGA</button>
     </div>
   </div>
@@ -622,7 +623,7 @@ function loadMasterFromGas(){
     if(out.pricesBySpbu && typeof out.pricesBySpbu==="object"){
       SPBUS.forEach(sp=>{
         if(Array.isArray(out.pricesBySpbu[sp.id]) && out.pricesBySpbu[sp.id].length){
-          pricesBySpbu[sp.id]=out.pricesBySpbu[sp.id].map(x=>({date:String(x.date||""),product:String(x.product||""),price:Number(x.price||0)}));
+          pricesBySpbu[sp.id]=out.pricesBySpbu[sp.id].map(x=>({date:String(x.date||""),product:String(x.product||""),price:parseNominal(x.price||0)}));
         }
       });
       renderPrices();renderForm();renderReport();
@@ -670,7 +671,7 @@ function normalizeFormState(raw){
       if(!src || typeof src!=="object") return;
       const dst=base.spbus[sp.id];
       ["saldo","shift1","shift2","setoran","extras"].forEach(k=>{
-        if(src[k]!==undefined) dst[k]=Number(src[k])||0;
+        if(src[k]!==undefined) dst[k]=parseNominal(src[k]);
       });
       if(typeof src.extraLabel==="string") dst.extraLabel=src.extraLabel;
       if(src.bank==="BRI" || src.bank==="MANDIRI" || src.bank==="BANK MANDIRI") dst.bank=(src.bank==="BANK MANDIRI"?"MANDIRI":src.bank);
@@ -754,7 +755,51 @@ function resetSelectedOptionForSpbu(id){
 
 /* Penyimpanan permanen hanya dilakukan melalui Google Apps Script ke Google Sheets. */
 
-function fmt(n){return new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(Number(n)||0)}
+function fmt(n){return new Intl.NumberFormat("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0)}
+function fmtQty(n){return new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(Number(n)||0)}
+/*
+  Parser nominal otomatis:
+  - Jika titik dan koma muncul bersamaan, pemisah paling kanan dianggap desimal.
+  - Jika hanya satu jenis pemisah muncul berulang atau membentuk grup 3 digit,
+    pemisah dianggap ribuan.
+  - Jika hanya satu pemisah muncul dengan 1-2 digit di belakangnya,
+    pemisah dianggap desimal.
+  - Nilai tanpa desimal tetap diformat dengan ,00.
+*/
+function parseNominal(value){
+  if(typeof value==="number") return Number.isFinite(value)?value:0;
+  let s=String(value??"").trim();
+  if(!s) return 0;
+  const negative=/^\s*-/.test(s);
+  s=s.replace(/[^0-9.,]/g,"");
+  if(!s) return 0;
+  const lastDot=s.lastIndexOf("."), lastComma=s.lastIndexOf(",");
+  let decimalSep="";
+  if(lastDot>=0 && lastComma>=0){
+    decimalSep=lastDot>lastComma?".":",";
+  }else{
+    const sep=lastDot>=0?".":(lastComma>=0?",":"");
+    if(sep){
+      const parts=s.split(sep);
+      const tail=parts[parts.length-1];
+      const allGroupsValid=parts.length>1 && parts.slice(1).every(x=>x.length===3);
+      if(!allGroupsValid && tail.length>0 && tail.length<=2) decimalSep=sep;
+      else if(parts.length===2 && parts[0].length>3 && tail.length>0 && tail.length<=2) decimalSep=sep;
+    }
+  }
+  let normalized;
+  if(decimalSep){
+    const pos=s.lastIndexOf(decimalSep);
+    const integerPart=s.slice(0,pos).replace(/[.,]/g,"")||"0";
+    const fractionPart=s.slice(pos+1).replace(/[.,]/g,"").slice(0,2);
+    normalized=integerPart+(fractionPart?"."+fractionPart:"");
+  }else{
+    normalized=s.replace(/[.,]/g,"");
+  }
+  const result=Number(normalized);
+  return (negative?-1:1)*(Number.isFinite(result)?Math.round((result+Number.EPSILON)*100)/100:0);
+}
+function num(v){return parseNominal(v)}
 function parseDate(v){return v?new Date(v+"T00:00:00"):null}
 function effectivePrice(spbuId,product,date){
   const d=parseDate(date);
@@ -1042,7 +1087,7 @@ async function restoreJsonBackup(){
   if(!toRestore.length){setSyncStatus("Tidak ada tanggal baru yang dipulihkan; semua tanggal dari JSON sudah ada di IndexedDB.");return;}
   const count=await idbMergeRecords(toRestore);
   if(parsed.pricesBySpbu&&typeof parsed.pricesBySpbu==="object"){
-   SPBUS.forEach(sp=>{if(Array.isArray(parsed.pricesBySpbu[sp.id]))pricesBySpbu[sp.id]=parsed.pricesBySpbu[sp.id];});
+   SPBUS.forEach(sp=>{if(Array.isArray(parsed.pricesBySpbu[sp.id]))pricesBySpbu[sp.id]=parsed.pricesBySpbu[sp.id].map(x=>({...x,price:parseNominal(x.price)}));});
    renderPrices();renderForm();renderReport();
    // Sengaja tidak memanggil savePricesToSheets(): pemulihan JSON hanya mengubah data lokal.
   }
@@ -1107,16 +1152,14 @@ async function refreshAll(){
  updateDateDisplay();
  save();renderForm();renderReport();
 }
-function num(v){
-  if(typeof v === "string") v=v.replace(/\./g,"").replace(/,/g,"");
-  return Number(v)||0;
-}
-function formatNominalInput(el){
+function formatNominalInput(el,event){
   const source=String(el.value||"");
-  const negative=/^-/.test(source.trim());
-  const raw=source.replace(/\D/g,"");
-  if(!raw){el.value="";return}
-  el.value=(negative?"-":"")+fmt(raw);
+  if(!source.trim()){el.value="";return;}
+  const value=parseNominal(source);
+  // Normalisasi langsung saat paste; saat mengetik, biarkan pengguna
+  // menyelesaikan angka desimal sebelum diformat ketika kolom ditinggalkan.
+  if(event && event.inputType==="insertFromPaste") el.value=fmt(value);
+  else if(!event) el.value=fmt(value);
 }
 function calc(s){
  const jumlah=s.shift1+s.shift2+s.setoran+s.extras;
@@ -1150,11 +1193,11 @@ function renderForm(){
     </div>
     <table class="money-table">
       <tbody>
-       <tr><td>SALDO AWAL</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.saldo?fmt(x.saldo):""}" oninput="formatNominalInput(this);setMoneyDraft('${s.id}','saldo',this.value)" onchange="setMoney('${s.id}','saldo',this.value)"></td></tr>
-       <tr class="extra-row"><td colspan="2"><div class="extra-fields"><input class="extra-label" type="text" value="${escapeHtml(x.extraLabel||"Komponen tambahan")}" placeholder="Keterangan komponen tambahan" oninput="setExtraLabelDraft('${s.id}',this.value)" onchange="setExtraLabel('${s.id}',this.value)"><input class="money-input" type="text" inputmode="numeric" value="${x.extras?fmt(x.extras):""}" placeholder="0 / -0" oninput="formatNominalInput(this);setMoneyDraft('${s.id}','extras',this.value)" onchange="setMoney('${s.id}','extras',this.value)"></div></td></tr>
-       <tr><td>SHIFT-1</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.shift1?fmt(x.shift1):""}" oninput="formatNominalInput(this);setMoneyDraft('${s.id}','shift1',this.value)" onchange="setMoney('${s.id}','shift1',this.value)"></td></tr>
-       <tr><td>SHIFT-2</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.shift2?fmt(x.shift2):""}" oninput="formatNominalInput(this);setMoneyDraft('${s.id}','shift2',this.value)" onchange="setMoney('${s.id}','shift2',this.value)"></td></tr>
-       <tr><td>SETORAN AWAL</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.setoran?fmt(x.setoran):""}" oninput="formatNominalInput(this);setMoneyDraft('${s.id}','setoran',this.value)" onchange="setMoney('${s.id}','setoran',this.value)"></td></tr>
+       <tr><td>SALDO AWAL</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.saldo?fmt(x.saldo):""}" oninput="formatNominalInput(this,event);setMoneyDraft('${s.id}','saldo',this.value)" onchange="formatNominalInput(this);setMoney('${s.id}','saldo',this.value)"></td></tr>
+       <tr class="extra-row"><td colspan="2"><div class="extra-fields"><input class="extra-label" type="text" value="${escapeHtml(x.extraLabel||"Komponen tambahan")}" placeholder="Keterangan komponen tambahan" oninput="setExtraLabelDraft('${s.id}',this.value)" onchange="setExtraLabel('${s.id}',this.value)"><input class="money-input" type="text" inputmode="numeric" value="${x.extras?fmt(x.extras):""}" placeholder="0 / -0" oninput="formatNominalInput(this,event);setMoneyDraft('${s.id}','extras',this.value)" onchange="formatNominalInput(this);setMoney('${s.id}','extras',this.value)"></div></td></tr>
+       <tr><td>SHIFT-1</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.shift1?fmt(x.shift1):""}" oninput="formatNominalInput(this,event);setMoneyDraft('${s.id}','shift1',this.value)" onchange="formatNominalInput(this);setMoney('${s.id}','shift1',this.value)"></td></tr>
+       <tr><td>SHIFT-2</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.shift2?fmt(x.shift2):""}" oninput="formatNominalInput(this,event);setMoneyDraft('${s.id}','shift2',this.value)" onchange="formatNominalInput(this);setMoney('${s.id}','shift2',this.value)"></td></tr>
+       <tr><td>SETORAN AWAL</td><td><input class="money-input" type="text" inputmode="numeric" value="${x.setoran?fmt(x.setoran):""}" oninput="formatNominalInput(this,event);setMoneyDraft('${s.id}','setoran',this.value)" onchange="formatNominalInput(this);setMoney('${s.id}','setoran',this.value)"></td></tr>
        <tr class="calc"><td>JUMLAH</td><td>${fmt(c.jumlah)}</td></tr>
        <tr class="calc"><td>TOT SALDO REKENING</td><td>${fmt(c.totalSaldo)}</td></tr>
       </tbody>
@@ -1257,7 +1300,7 @@ function renderReport(){
       }).join("")}</tr></thead><tbody>
        ${PRODUCTS.filter(p=>opts.some(o=>o.rows.some(r=>r.p===p))).map(p=>`<tr><td>${p}</td>${opts.map(o=>{
           const r=o.rows.find(r=>r.p===p);
-          return `<td>${r?`${fmt(r.q)} KL - Rp. ${fmt(r.val)}`:""}</td>`;
+          return `<td>${r?`${fmtQty(r.q)} KL - Rp. ${fmt(r.val)}`:""}</td>`;
        }).join("")}</tr>`).join("")}
        <tr class="report-total"><td>TOT KEBUTUHAN PEMBELIAN</td>${opts.map(o=>`<td>${fmt(o.total)}</td>`).join("")}</tr>
        <tr><td>LEBIH/KURANG SALDO</td>${opts.map(o=>`<td class="${o.balance<0?'report-negative':'report-positive'}">${fmt(o.balance)}</td>`).join("")}</tr>
@@ -1322,7 +1365,7 @@ function downloadPriceHistoryExcel(){
   }
   rows.sort((a,b)=>a.date.localeCompare(b.date)||a.spbu.localeCompare(b.spbu)||a.product.localeCompare(b.product));
   const esc = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-  const tableRows = rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.date)}</td><td>${esc(r.spbu)}</td><td>${esc(r.product)}</td><td style="mso-number-format:'\\#\\,##0';">${Math.round(r.price)}</td></tr>`).join("");
+  const tableRows = rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.date)}</td><td>${esc(r.spbu)}</td><td>${esc(r.product)}</td><td style="mso-number-format:'\\#\\,##0.00';">${Number(r.price).toFixed(2)}</td></tr>`).join("");
   const excelHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><table border="1"><thead><tr><th>No</th><th>Tanggal Berlaku</th><th>SPBU</th><th>Produk</th><th>Harga / 8 KL (Rp)</th></tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
   const blob = new Blob([excelHtml], {type:"application/vnd.ms-excel;charset=utf-8;"});
   const url = URL.createObjectURL(blob);
