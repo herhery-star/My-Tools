@@ -1,6 +1,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -755,19 +756,17 @@ function resetSelectedOptionForSpbu(id){
 
 /* Penyimpanan permanen hanya dilakukan melalui Google Apps Script ke Google Sheets. */
 
-function fmt(n){return new Intl.NumberFormat("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0)}
+function fmt(n){return new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(Math.trunc(Number(n)||0))}
 function fmtQty(n){return new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(Number(n)||0)}
 /*
   Parser nominal otomatis:
-  - Jika titik dan koma muncul bersamaan, pemisah paling kanan dianggap desimal.
-  - Jika hanya satu jenis pemisah muncul berulang atau membentuk grup 3 digit,
-    pemisah dianggap ribuan.
-  - Jika hanya satu pemisah muncul dengan 1-2 digit di belakangnya,
-    pemisah dianggap desimal.
-  - Nilai tanpa desimal tetap diformat dengan ,00.
+  - Format Indonesia maupun Inggris dideteksi otomatis.
+  - Pemisah ribuan/desimal dikenali untuk membaca angka paste.
+  - Bagian desimal tetap dikenali, tetapi dibuang tanpa pembulatan.
+  - Seluruh nilai aplikasi disimpan dan ditampilkan sebagai bilangan bulat.
 */
 function parseNominal(value){
-  if(typeof value==="number") return Number.isFinite(value)?value:0;
+  if(typeof value==="number") return Number.isFinite(value)?Math.trunc(value):0;
   let s=String(value??"").trim();
   if(!s) return 0;
   const negative=/^\s*-/.test(s);
@@ -797,7 +796,7 @@ function parseNominal(value){
     normalized=s.replace(/[.,]/g,"");
   }
   const result=Number(normalized);
-  return (negative?-1:1)*(Number.isFinite(result)?Math.round((result+Number.EPSILON)*100)/100:0);
+  return (negative?-1:1)*(Number.isFinite(result)?Math.trunc(result):0);
 }
 function num(v){return parseNominal(v)}
 function parseDate(v){return v?new Date(v+"T00:00:00"):null}
@@ -1156,8 +1155,8 @@ function formatNominalInput(el,event){
   const source=String(el.value||"");
   if(!source.trim()){el.value="";return;}
   const value=parseNominal(source);
-  // Normalisasi langsung saat paste; saat mengetik, biarkan pengguna
-  // menyelesaikan angka desimal sebelum diformat ketika kolom ditinggalkan.
+  // Saat paste atau kolom ditinggalkan, tampilkan bilangan bulat saja.
+  // Bagian desimal dibuang (truncate), bukan dibulatkan.
   if(event && event.inputType==="insertFromPaste") el.value=fmt(value);
   else if(!event) el.value=fmt(value);
 }
